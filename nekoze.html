@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>猫背アラート</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9efe7;--panel:#f6f9f4;--ink:#1f2d33;--sub:#5d6e73;--accent:#2f7a66;--accent-ink:#fff;--cat:#7b8896;--line:#cdd8ce;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#131e1e;--panel:#1b2927;--ink:#e6eee8;--sub:#9db0aa;--accent:#8fd3b6;--accent-ink:#0f1a18;--cat:#9aa8b6;--line:#2f423e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#131e1e;--panel:#1b2927;--ink:#e6eee8;--sub:#9db0aa;--accent:#8fd3b6;--accent-ink:#0f1a18;--cat:#9aa8b6;--line:#2f423e;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;line-height:1.7}
+main{max-width:520px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:1.9rem;font-weight:900;margin:0 0 4px;letter-spacing:.04em}
+.lead{color:var(--sub);margin:0 0 20px;font-size:.95rem}
+.stage{background:var(--panel);border:2px solid var(--line);border-radius:28px;padding:16px 16px 22px;text-align:center;transition:border-color .3s}
+.stage.alert{border-color:var(--accent)}
+svg{width:100%;max-width:340px;height:auto;display:block;margin:0 auto}
+.time{font-size:4rem;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1;margin:4px 0}
+.msg{min-height:1.7em;margin:0 0 16px;color:var(--sub)}
+.alert .msg{color:var(--accent);font-weight:700;font-size:1.1rem}
+button{font:inherit;cursor:pointer}
+.go{background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:12px 44px;font-weight:700;font-size:1.1rem}
+.go:focus-visible,.ghost:focus-visible,input:focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
+.set{margin-top:22px;display:grid;gap:18px}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:700;margin-bottom:8px;padding:0}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.opts label{position:relative}
+.opts input[type=radio]{position:absolute;opacity:0}
+.opts label span{display:inline-block;padding:7px 16px;border:2px solid var(--line);border-radius:999px;background:var(--panel)}
+.opts input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.num{width:4.5em;font:inherit;padding:6px 8px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);text-align:center}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.ghost{background:none;border:2px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 18px}
+.note{color:var(--sub);font-size:.85rem;margin-top:24px}
+@media (prefers-reduced-motion:reduce){.stage{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>猫背アラート</h1>
+<p class="lead">決めた間隔で音が鳴って、背中が丸まっていないか教えてくれます。</p>
+
+<section class="stage" id="stage" aria-live="polite">
+<svg viewBox="0 0 300 250" role="img" aria-label="姿勢を表す猫のイラスト">
+<line x1="20" y1="222" x2="280" y2="222" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>
+<path id="tail" fill="none" stroke="var(--cat)" stroke-width="14" stroke-linecap="round"/>
+<path id="body" fill="var(--cat)"/>
+<g id="head">
+<polygon points="-26,-14 -22,-46 -6,-24" fill="var(--cat)"/>
+<polygon points="6,-24 22,-46 26,-14" fill="var(--cat)"/>
+<ellipse rx="32" ry="27" fill="var(--cat)"/>
+<ellipse cx="-12" cy="-2" rx="3.5" ry="5" fill="var(--panel)"/>
+<ellipse cx="12" cy="-2" rx="3.5" ry="5" fill="var(--panel)"/>
+<path d="M-4 8 L4 8 L0 13Z" fill="var(--panel)"/>
+</g>
+</svg>
+<div class="time" id="time">30:00</div>
+<p class="msg" id="msg">開始を押すとカウントダウンが始まります</p>
+<button class="go" id="go">開始</button>
+</section>
+
+<div class="set">
+<fieldset><legend>鳴らす間隔(分)</legend>
+<div class="opts" id="iv">
+<label><input type="radio" name="iv" value="15"><span>15</span></label>
+<label><input type="radio" name="iv" value="30" checked><span>30</span></label>
+<label><input type="radio" name="iv" value="45"><span>45</span></label>
+<label><input type="radio" name="iv" value="60"><span>60</span></label>
+<label>自由入力 <input class="num" id="custom" type="number" min="1" max="180" inputmode="numeric" aria-label="分を自由入力"></label>
+</div></fieldset>
+
+<fieldset><legend>知らせ方</legend>
+<div class="opts" id="snd">
+<label><input type="radio" name="snd" value="chime" checked><span>チャイム</span></label>
+<label><input type="radio" name="snd" value="meow"><span>ねこの声</span></label>
+<label><input type="radio" name="snd" value="voice"><span>音声で読み上げ</span></label>
+<button class="ghost" id="test" type="button">試し聴き</button>
+</div></fieldset>
+
+<fieldset><legend>音量</legend>
+<input type="range" id="vol" min="0" max="1" step="0.05" value="0.6" aria-label="音量">
+</fieldset>
+</div>
+
+<p class="note">このタブを開いたままにしてください。ブラウザを閉じる、またはスマホの画面をロックすると鳴らないことがあります。</p>
+</main>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var KEY="nekoze-alert";
+var st={iv:30,snd:"chime",vol:0.6};
+try{var s=JSON.parse(localStorage.getItem(KEY)||"{}");for(var k in s)st[k]=s[k]}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+
+var running=false,deadline=0,total=0,timer=null,ctx=null,slouch=0,target=0,msgTimer=null;
+
+/* settings UI */
+function applySettings(){
+  var ivr=document.querySelector('input[name=iv][value="'+st.iv+'"]');
+  if(ivr){ivr.checked=true}else{document.querySelectorAll('input[name=iv]').forEach(function(r){r.checked=false});$("custom").value=st.iv}
+  var sr=document.querySelector('input[name=snd][value="'+st.snd+'"]');if(sr)sr.checked=true;
+  $("vol").value=st.vol;
+  if(!running)$("time").textContent=fmt(st.iv*60);
+}
+document.querySelectorAll('input[name=iv]').forEach(function(r){r.addEventListener("change",function(){st.iv=+r.value;$("custom").value="";save();restart()})});
+$("custom").addEventListener("change",function(){var v=Math.max(1,Math.min(180,Math.round(+this.value)));if(!v)return;this.value=v;st.iv=v;document.querySelectorAll('input[name=iv]').forEach(function(r){r.checked=(+r.value===v)});save();restart()});
+document.querySelectorAll('input[name=snd]').forEach(function(r){r.addEventListener("change",function(){st.snd=r.value;save()})});
+$("vol").addEventListener("input",function(){st.vol=+this.value;save()});
+$("test").addEventListener("click",function(){ensureCtx();play(true)});
+function restart(){if(running){begin()}else{$("time").textContent=fmt(st.iv*60)}}
+
+/* sound */
+function ensureCtx(){
+  try{if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==="suspended")ctx.resume()}catch(e){}
+}
+function tone(f,t0,dur,type,vol){
+  var o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=type;o.frequency.value=f;o.connect(g);g.connect(ctx.destination);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  o.start(t0);o.stop(t0+dur+0.05);
+}
+function meow(t0,vol){
+  var o=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+  o.type="sawtooth";f.type="bandpass";f.Q.value=2.5;
+  o.frequency.setValueAtTime(420,t0);o.frequency.linearRampToValueAtTime(820,t0+0.18);o.frequency.linearRampToValueAtTime(380,t0+0.7);
+  f.frequency.setValueAtTime(900,t0);f.frequency.linearRampToValueAtTime(1800,t0+0.25);f.frequency.linearRampToValueAtTime(800,t0+0.7);
+  o.connect(f);f.connect(g);g.connect(ctx.destination);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+0.05);g.gain.linearRampToValueAtTime(vol*0.7,t0+0.4);g.gain.linearRampToValueAtTime(0,t0+0.72);
+  o.start(t0);o.stop(t0+0.75);
+}
+function play(isTest){
+  var v=st.vol;if(v<=0)return;
+  if(st.snd==="voice"){
+    try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance("猫背になっていませんか。背筋を伸ばしましょう。");u.lang="ja-JP";u.volume=v;speechSynthesis.speak(u)}catch(e){}
+    return;
+  }
+  if(!ctx)return;
+  var t=ctx.currentTime+0.05;
+  if(st.snd==="meow"){meow(t,v*0.5);meow(t+0.95,v*0.5)}
+  else{[660,880,1175].forEach(function(f,i){tone(f,t+i*0.28,1.1,"sine",v*0.45)});tone(1319,t+0.9,1.4,"sine",v*0.3)}
+}
+
+/* timer */
+function fmt(sec){sec=Math.max(0,Math.ceil(sec));var m=Math.floor(sec/60),s=sec%60;return (m<10?"0":"")+m+":"+(s<10?"0":"")+s}
+function begin(){
+  total=st.iv*60*1000;deadline=Date.now()+total;running=true;
+  $("go").textContent="停止";$("stage").classList.remove("alert");
+  setMsg("背筋を伸ばして作業中…",0);
+  clearInterval(timer);timer=setInterval(tick,250);tick();
+}
+function stop(){
+  running=false;clearInterval(timer);target=0;
+  $("go").textContent="開始";$("stage").classList.remove("alert");
+  $("time").textContent=fmt(st.iv*60);document.title="猫背アラート";
+  setMsg("開始を押すとカウントダウンが始まります",0);
+}
+function tick(){
+  var left=deadline-Date.now();
+  if(left<=0){fire();return}
+  $("time").textContent=fmt(left/1000);
+  document.title=fmt(left/1000)+" 猫背アラート";
+  target=1-left/total;
+}
+function fire(){
+  play();target=0;
+  $("stage").classList.add("alert");
+  setMsg("猫背になっていませんか?背筋ピン!",9000);
+  deadline=Date.now()+total;
+}
+function setMsg(t,hold){
+  $("msg").textContent=t;clearTimeout(msgTimer);
+  if(hold)msgTimer=setTimeout(function(){$("stage").classList.remove("alert");if(running)$("msg").textContent="背筋を伸ばして作業中…"},hold);
+}
+$("go").addEventListener("click",function(){ensureCtx();running?stop():begin()});
+
+/* cat */
+function draw(s){
+  var hx=205,hy=200;                       // hips
+  var nx=172-62*s,ny=96+46*s;              // neck
+  var cx=250+34*s,cy=150-6*s;              // back bulge control
+  var fx=140-14*s,fy=210;                  // chest base
+  $("body").setAttribute("d","M"+hx+" "+hy+" Q"+cx+" "+cy+" "+nx+" "+ny+" Q"+(nx-26)+" "+(ny+60)+" "+fx+" "+fy+" L"+(hx+30)+" 222 L"+(fx-8)+" 222 Z");
+  $("tail").setAttribute("d","M"+(hx+22)+" 205 Q"+(hx+80)+" 215 "+(hx+78)+" "+(160-s*20));
+  var hxp=nx-16-12*s,hyp=ny-10+12*s;
+  $("head").setAttribute("transform","translate("+hxp+" "+hyp+") rotate("+(-8-14*s)+")");
+}
+var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
+function frame(){
+  var e=target*target*(3-2*target);
+  slouch+=(e-slouch)*(reduce?1:0.08);
+  draw(slouch);requestAnimationFrame(frame);
+}
+applySettings();frame();
+})();
+</script>
+</body>
+</html>
